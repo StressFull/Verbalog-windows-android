@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show MethodChannel, rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -167,6 +167,17 @@ class AppState extends ChangeNotifier {
     _pump();
   }
 
+  static const _screen = MethodChannel('verbalog/screen');
+
+  /// The phone must not sleep mid-transcription (Android stops apps whose screen is
+  /// off), so the screen stays on, dimmed as far as it goes to save the battery.
+  void _screenBusy(bool busy) {
+    unawaited((busy ? WakelockPlus.enable() : WakelockPlus.disable()).catchError((_) {}));
+    if (Platform.isAndroid) {
+      unawaited(_screen.invokeMethod<void>(busy ? 'dim' : 'restore').catchError((_) {}));
+    }
+  }
+
   Future<void> _pump() async {
     if (_processing || _queue.isEmpty) return;
     if (!modelsReady) {
@@ -185,8 +196,7 @@ class AppState extends ChangeNotifier {
     m.progress = 0;
     m.save();
     notifyListeners();
-    // The phone must not sleep mid-transcription: Android stops apps whose screen is off.
-    unawaited(WakelockPlus.enable().catchError((_) {}));
+    _screenBusy(true);
     var savedPct = -1;
     try {
       final doc = await processInBackground(
@@ -224,7 +234,7 @@ class AppState extends ChangeNotifier {
       m.progress = null;
       m.progressLabel = null;
       _processing = false;
-      if (_queue.isEmpty) unawaited(WakelockPlus.disable().catchError((_) {}));
+      if (_queue.isEmpty) _screenBusy(false);
       notifyListeners();
       unawaited(_pump());
     }
