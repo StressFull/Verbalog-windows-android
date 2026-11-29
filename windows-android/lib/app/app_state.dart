@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/audio.dart' as au;
 import '../core/export.dart';
@@ -45,8 +46,19 @@ class AppState extends ChangeNotifier {
     downloader = ModelDownloader(paths.models);
     meetings = store.list();
     // A crash or a closed app mid-processing: those meetings go back to "recorded".
+    // Say so, rather than silently showing the meeting as never processed.
     for (final m in meetings.where((m) => m.status == 'processing' || m.status == 'recording')) {
-      m.status = m.hasAudio ? 'recorded' : 'failed';
+      if (m.status == 'processing' && m.hasAudio) {
+        final stage = m.progressLabel ?? t('Starting');
+        final pct = ((m.progress ?? 0) * 100).round();
+        m.status = 'failed';
+        m.error = t('the transcription was interrupted during "{stage}" ({pct} %): the app was closed or stopped by the phone. Keep VerbaLog open with the screen on, then try again.',
+            {'stage': stage, 'pct': pct});
+      } else {
+        m.status = m.hasAudio ? 'recorded' : 'failed';
+      }
+      m.progress = null;
+      m.progressLabel = null;
       m.save();
     }
     ready = true;
@@ -169,8 +181,13 @@ class AppState extends ChangeNotifier {
     final m = _queue.removeAt(0);
     m.status = 'processing';
     m.error = null;
+    m.progressLabel = t('Loading models');
+    m.progress = 0;
     m.save();
     notifyListeners();
+    // The phone must not sleep mid-transcription: Android stops apps whose screen is off.
+    unawaited(WakelockPlus.enable().catchError((_) {}));
+    var savedPct = -1;
     try {
       final doc = await processInBackground(
         meeting: m,
@@ -179,8 +196,15 @@ class AppState extends ChangeNotifier {
         userName: settings.userName,
         glossary: settings.glossary,
         onProgress: (label, f) {
+          final pct = (f * 100).floor();
+          final changed = label != m.progressLabel || pct != savedPct;
           m.progress = f;
           m.progressLabel = label;
+          // Kept on disk, so an interruption can say where it stopped.
+          if (changed) {
+            savedPct = pct;
+            m.save();
+          }
           notifyListeners();
         },
       );
@@ -200,6 +224,7 @@ class AppState extends ChangeNotifier {
       m.progress = null;
       m.progressLabel = null;
       _processing = false;
+      if (_queue.isEmpty) unawaited(WakelockPlus.disable().catchError((_) {}));
       notifyListeners();
       unawaited(_pump());
     }

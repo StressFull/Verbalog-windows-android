@@ -74,6 +74,8 @@ class Meeting {
         'imported': imported,
         'status': status,
         'error': error,
+        if (status == 'processing') 'progress_label': progressLabel,
+        if (status == 'processing') 'progress': progress,
         'warnings': warnings,
         'duration': durationSeconds,
       };
@@ -92,6 +94,8 @@ class Meeting {
         imported: j['imported'] as bool? ?? false,
         status: j['status'] as String? ?? 'recorded',
         error: j['error'] as String?,
+        progressLabel: j['progress_label'] as String?,
+        progress: (j['progress'] as num?)?.toDouble(),
         warnings: List<String>.from(j['warnings'] as List? ?? []),
         durationSeconds: (j['duration'] as num? ?? 0).toDouble(),
       );

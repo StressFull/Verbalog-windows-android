@@ -15,6 +15,9 @@ const frUi = <String, String>{
   'Name the speakers': 'Nommer les voix',
   'Done': 'Terminée',
   'Failed': 'Échec',
+  'Starting': 'Démarrage',
+  'the transcription was interrupted during "{stage}" ({pct} %): the app was closed or stopped by the phone. Keep VerbaLog open with the screen on, then try again.':
+      'la transcription a été interrompue pendant « {stage} » ({pct} %) : l’appli a été fermée ou arrêtée par le téléphone. Gardez VerbaLog ouverte, écran allumé, puis réessayez.',
   // Home
   'Import a recording': 'Importer un enregistrement',
   "This file can't be read: {error}": 'Ce fichier est illisible : {error}',

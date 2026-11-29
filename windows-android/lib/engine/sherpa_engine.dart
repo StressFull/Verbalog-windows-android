@@ -15,7 +15,9 @@ import '../core/audio.dart' as au;
 import '../core/models.dart';
 import '../core/pipeline.dart';
 
-int defaultThreads() => math.max(1, math.min(8, Platform.numberOfProcessors - 1));
+// On a phone, only the big cores help: more threads land on the small ones and
+// make ONNX Runtime wait on them.
+int defaultThreads() => math.max(1, math.min(Platform.isAndroid ? 4 : 8, Platform.numberOfProcessors - 1));
 
 class SherpaTranscriber implements Transcriber {
   SherpaTranscriber({required this.modelDir, required this.size, required List<String> languages, int? threads})
